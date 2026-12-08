@@ -37,3 +37,18 @@ export function toBaseCurrency(amount, currency = 'USD') {
   return amount
 }
 
+// Short form for chart axis labels (e.g. $5.2M / ¥785M). Converts before picking the
+// K/M/B suffix, because the yen amount is 150x larger and needs a different suffix
+// than the USD amount it came from.
+export function formatCompactCurrency(amount, currency = 'USD') {
+  const value = currency === 'JPY' ? amount * USD_TO_JPY : amount
+  const symbol = currency === 'JPY' ? '¥' : '$'
+  const units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]
+  for (const [size, suffix] of units) {
+    if (Math.abs(value) >= size) {
+      // Number() drops a trailing ".0" so round values read "¥3M", not "¥3.0M"
+      return `${symbol}${Number((value / size).toFixed(1))}${suffix}`
+    }
+  }
+  return `${symbol}${Math.round(value)}`
+}

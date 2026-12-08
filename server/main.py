@@ -1,7 +1,15 @@
+import json
+import os
+import tempfile
+import threading
+import uuid
+from datetime import date, datetime, timedelta
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional
-from pydantic import BaseModel
+from typing import List, Literal, Optional
+from pydantic import BaseModel, Field
+import mock_data
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -89,6 +97,8 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    unit_cost: float
+    lead_time_days: int
 
 class BacklogItem(BaseModel):
     id: str
@@ -119,6 +129,48 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockingOrderItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    lead_time_days: int
+    line_total: float
+
+class RestockingOrderItemRequest(BaseModel):
+    sku: str
+    quantity: int
+
+class CreateRestockingOrderRequest(BaseModel):
+    budget: float = Field(ge=0)
+    items: List[RestockingOrderItemRequest]
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    items: List[RestockingOrderItem]
+    total_value: float
+    budget: float
+    status: str = "Submitted"
+    submitted_date: str
+    lead_time_days: int
+    expected_delivery: str
+
+class Task(BaseModel):
+    # camelCase dueDate matches what TasksModal.vue reads and sends
+    id: str
+    title: str
+    priority: Literal["high", "medium", "low"]
+    dueDate: str
+    status: Literal["pending", "completed"] = "pending"
+
+class CreateTaskRequest(BaseModel):
+    title: str
+    priority: Literal["high", "medium", "low"] = "medium"
+    # Parsed as a date so malformed values get a 422 here instead of rendering
+    # "Invalid Date" in TasksModal; stored back as a YYYY-MM-DD string.
+    dueDate: date
 
 # API endpoints
 @app.get("/")
@@ -166,6 +218,114 @@ def get_demand_forecasts():
     """Get demand forecasts"""
     return demand_forecasts
 
+@app.get("/api/restocking-orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Get submitted restocking orders, newest first"""
+    # ISO-8601 timestamps sort chronologically as strings
+    return sorted(mock_data.restocking_orders, key=lambda o: o['submitted_date'], reverse=True)
+
+# Sync endpoints run in FastAPI's thread pool, so two POSTs can overlap. This
+# lock serialises numbering + save + append; without it both requests could
+# take the same RST number, and each would write a snapshot missing the other.
+_restocking_orders_lock = threading.Lock()
+
+def _next_restocking_order_number(year: int) -> str:
+    """Return the next RST-YYYY-NNNN number, numbering restarting each year"""
+    prefix = f"RST-{year}-"
+    # Use max+1 rather than a count so numbers stay unique even if an order is
+    # removed from the JSON file by hand.
+    existing = [
+        int(o['order_number'][len(prefix):])
+        for o in mock_data.restocking_orders
+        if o['order_number'].startswith(prefix)
+    ]
+    return f"{prefix}{max(existing, default=0) + 1:04d}"
+
+def _save_restocking_orders(orders_list: list) -> None:
+    """Write the full order list to disk atomically.
+
+    Writes to a temp file in the same directory and swaps it in with os.replace,
+    which is atomic on POSIX and Windows. A crash mid-write leaves the previous
+    file intact instead of a truncated, unparseable JSON file that would stop
+    the server from starting.
+    """
+    target = mock_data.RESTOCKING_ORDERS_FILE
+    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(target), suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(orders_list, f, indent=2)
+            f.write('\n')
+        os.replace(tmp_path, target)
+    except BaseException:
+        os.unlink(tmp_path)
+        raise
+
+@app.post("/api/restocking-orders", response_model=RestockingOrder, status_code=201)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a restocking order built from demand forecast items"""
+    if not request.items:
+        raise HTTPException(status_code=400, detail="Order must contain at least one item")
+
+    forecasts_by_sku = {f['item_sku']: f for f in demand_forecasts}
+    seen_skus = set()
+    items = []
+    for req_item in request.items:
+        if req_item.quantity <= 0:
+            raise HTTPException(status_code=400, detail=f"Quantity for {req_item.sku} must be greater than 0")
+        forecast = forecasts_by_sku.get(req_item.sku)
+        if forecast is None:
+            raise HTTPException(status_code=400, detail=f"Unknown SKU: {req_item.sku}")
+        # Duplicate lines would make the budget check and line totals ambiguous
+        if req_item.sku in seen_skus:
+            raise HTTPException(status_code=400, detail=f"Duplicate SKU: {req_item.sku}")
+        seen_skus.add(req_item.sku)
+
+        # Price and lead time come from the server's forecast data, never from
+        # the client, so a tampered request can't undercut the budget check or
+        # shorten the delivery estimate.
+        unit_cost = forecast['unit_cost']
+        items.append({
+            'sku': req_item.sku,
+            'name': forecast['item_name'],
+            'quantity': req_item.quantity,
+            'unit_cost': unit_cost,
+            'lead_time_days': forecast['lead_time_days'],
+            'line_total': round(req_item.quantity * unit_cost, 2),
+        })
+
+    # Compare in cents so float noise (e.g. 0.1 + 0.2) can't reject an order
+    # the client computed as exactly on budget.
+    total_value = round(sum(i['line_total'] for i in items), 2)
+    if round(total_value * 100) > round(request.budget * 100):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Order total {total_value:.2f} exceeds budget {request.budget:.2f}",
+        )
+
+    # The order ships as one delivery, so it arrives when its slowest item does.
+    lead_time_days = max(i['lead_time_days'] for i in items)
+
+    with _restocking_orders_lock:
+        submitted = datetime.now().replace(microsecond=0)
+        order = {
+            'id': uuid.uuid4().hex,
+            'order_number': _next_restocking_order_number(submitted.year),
+            'items': items,
+            'total_value': total_value,
+            'budget': request.budget,
+            'status': 'Submitted',
+            'submitted_date': submitted.isoformat(),
+            'lead_time_days': lead_time_days,
+            'expected_delivery': (submitted + timedelta(days=lead_time_days)).isoformat(),
+        }
+
+        # Save a copy first, so a failed write leaves memory and disk in agreement.
+        # The list is mutated in place (never rebound) because tests and other
+        # modules hold references to the same list object.
+        _save_restocking_orders(mock_data.restocking_orders + [order])
+        mock_data.restocking_orders.append(order)
+    return order
+
 @app.get("/api/backlog", response_model=List[BacklogItem])
 def get_backlog():
     """Get backlog items with purchase order status"""
@@ -178,6 +338,104 @@ def get_backlog():
         item_dict["has_purchase_order"] = has_po
         result.append(item_dict)
     return result
+
+# Purchase orders live in memory only (lost on restart), like tasks, so creating
+# one never rewrites the tracked purchase_orders.json seed file. Mutate in place:
+# get_backlog and tests hold a reference to this same list object.
+@app.post("/api/purchase-orders", response_model=PurchaseOrder, status_code=201)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Create a purchase order to cover a backlog item's shortage"""
+    if not any(item["id"] == request.backlog_item_id for item in backlog_items):
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    # One PO per backlog item: the dashboard shows a single "View PO" per row,
+    # and get_purchase_order_by_backlog_item could only return one of several.
+    if any(po["backlog_item_id"] == request.backlog_item_id for po in purchase_orders):
+        raise HTTPException(status_code=409, detail="Backlog item already has a purchase order")
+
+    supplier_name = request.supplier_name.strip()
+    if not supplier_name:
+        raise HTTPException(status_code=400, detail="Supplier name is required")
+    if request.quantity <= 0:
+        raise HTTPException(status_code=400, detail="Quantity must be greater than 0")
+    if request.unit_cost < 0:
+        raise HTTPException(status_code=400, detail="Unit cost cannot be negative")
+    try:
+        delivery_date = date.fromisoformat(request.expected_delivery_date)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Expected delivery date must be YYYY-MM-DD")
+    if delivery_date < date.today():
+        raise HTTPException(status_code=400, detail="Expected delivery date cannot be in the past")
+
+    po = {
+        "id": uuid.uuid4().hex,
+        "backlog_item_id": request.backlog_item_id,
+        "supplier_name": supplier_name,
+        "quantity": request.quantity,
+        "unit_cost": request.unit_cost,
+        "expected_delivery_date": delivery_date.isoformat(),
+        "status": "Pending",
+        "created_date": datetime.now().replace(microsecond=0).isoformat(),
+        "notes": request.notes,
+    }
+    purchase_orders.append(po)
+    return po
+
+@app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
+def get_purchase_order_by_backlog_item(backlog_item_id: str):
+    """Get the purchase order created for a backlog item"""
+    po = next((p for p in purchase_orders if p["backlog_item_id"] == backlog_item_id), None)
+    if po is None:
+        raise HTTPException(status_code=404, detail="Purchase order not found")
+    return po
+
+# User tasks live in memory only (lost on restart), so the demo doesn't write to
+# another tracked data file. Mutate in place: tests hold a reference to this list.
+# No lock (unlike restocking orders): there is no file write to keep consistent,
+# and single list operations are atomic under the GIL, which is enough for a demo.
+tasks: list = []
+
+def _find_task(task_id: str) -> dict:
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+@app.get("/api/tasks", response_model=List[Task])
+def get_tasks():
+    """Get all user-created tasks"""
+    return tasks
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(request: CreateTaskRequest):
+    """Create a task; newest first, matching apiTasks.unshift in App.vue"""
+    title = request.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title must not be empty")
+    task = {
+        # String UUIDs, not integers: App.vue looks ids up in the mock tasks
+        # (integer ids 1..n) before API tasks, so an API task with id 1 would
+        # toggle or delete mock task 1 instead.
+        "id": uuid.uuid4().hex,
+        "title": title,
+        "priority": request.priority,
+        "dueDate": request.dueDate.isoformat(),
+        "status": "pending",
+    }
+    tasks.insert(0, task)
+    return task
+
+@app.delete("/api/tasks/{task_id}")
+def delete_task(task_id: str):
+    """Delete a task"""
+    tasks.remove(_find_task(task_id))
+    return {"message": "Task deleted"}
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def toggle_task(task_id: str):
+    """Toggle a task between pending and completed"""
+    task = _find_task(task_id)
+    task["status"] = "pending" if task["status"] == "completed" else "completed"
+    return task
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(

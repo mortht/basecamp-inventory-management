@@ -6,6 +6,8 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -55,7 +57,10 @@ export default {
       daysDelayed: 'Days Delayed',
       priority: 'Priority',
       unitsShort: 'units short',
-      days: 'days'
+      days: 'days',
+      actions: 'Actions',
+      createPO: 'Create PO',
+      viewPO: 'View PO'
     },
     topProducts: {
       title: 'Top Products by Revenue',
@@ -70,6 +75,43 @@ export default {
       inStock: 'In Stock',
       lowStock: 'Low Stock'
     }
+  },
+
+  // Purchase orders
+  purchaseOrder: {
+    createTitle: 'Create Purchase Order',
+    viewTitle: 'Purchase Order Details',
+    item: 'Item',
+    sku: 'SKU',
+    orderId: 'Order ID',
+    shortage: 'Shortage',
+    units: '{count} units',
+    supplierName: 'Supplier Name',
+    supplierPlaceholder: 'Enter supplier name',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost ({currency})',
+    unitCostHint: 'Enter the cost in {currency}. It is stored in USD.',
+    expectedDelivery: 'Expected Delivery Date',
+    notes: 'Notes',
+    notesPlaceholder: 'Optional notes for this purchase order',
+    total: 'Total',
+    submit: 'Create Purchase Order',
+    saving: 'Creating...',
+    cancel: 'Cancel',
+    close: 'Close',
+    loading: 'Loading purchase order...',
+    loadError: 'Failed to load purchase order',
+    createError: 'Failed to create purchase order',
+    poNumber: 'PO Number',
+    status: 'Status',
+    createdDate: 'Created',
+    noNotes: 'None',
+    statusPending: 'Pending',
+    invalidQuantity: 'Quantity must be greater than 0',
+    invalidUnitCost: 'Unit cost must be 0 or more',
+    supplierRequired: 'Supplier name is required',
+    dateRequired: 'Expected delivery date is required',
+    datePast: 'Expected delivery date cannot be in the past'
   },
 
   // Inventory
@@ -112,6 +154,19 @@ export default {
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
     quantity: 'Qty',
+    submittedOrders: {
+      title: 'Submitted Orders',
+      empty: 'No restocking orders have been submitted yet',
+      orderNumber: 'Order Number',
+      items: 'Items',
+      total: 'Total',
+      submittedDate: 'Submitted',
+      leadTime: 'Lead Time (days)',
+      expectedDelivery: 'Expected Delivery',
+      status: 'Status',
+      submitted: 'Submitted',
+      loadFailed: 'Failed to load submitted orders'
+    },
     table: {
       orderNumber: 'Order Number',
       orderId: 'Order ID',
@@ -188,6 +243,35 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Build a restocking order from demand forecasts within a budget',
+    budget: 'Budget',
+    budgetMax: 'Max: {amount}',
+    budgetUsed: 'Budget Used',
+    budgetRemaining: 'Budget Remaining',
+    orderLeadTime: 'Order Lead Time',
+    days: '{count} days',
+    noLeadTime: '-',
+    placeOrder: 'Place Order',
+    submitting: 'Submitting...',
+    noItems: 'No demand forecasts available',
+    table: {
+      include: 'Include',
+      item: 'Item',
+      trend: 'Trend',
+      unitCost: 'Unit Cost',
+      quantity: 'Recommended Qty',
+      lineTotal: 'Line Total',
+      leadTime: 'Lead Time (days)'
+    },
+    success: 'Restocking order {orderNumber} was submitted.',
+    viewOrders: 'View orders',
+    failed: 'Failed to submit restocking order',
+    loadFailed: 'Failed to load restocking data'
+  },
+
   // Filters
   filters: {
     timePeriod: 'Time Period',
@@ -195,7 +279,8 @@ export default {
     category: 'Category',
     orderStatus: 'Order Status',
     all: 'All',
-    allMonths: 'All Months'
+    allMonths: 'All Months',
+    resetAll: 'Reset all filters'
   },
 
   // Statuses
@@ -272,6 +357,35 @@ export default {
     october: 'October',
     november: 'November',
     december: 'December'
+  },
+
+  // Reports
+  reports: {
+    title: 'Performance Reports',
+    subtitle: 'View quarterly performance metrics and monthly trends',
+    loading: 'Loading reports...',
+    loadError: 'Failed to load reports: {message}',
+    empty: 'No report data available',
+    quarterlyPerformance: 'Quarterly Performance',
+    monthlyRevenueTrend: 'Monthly Revenue Trend',
+    monthOverMonth: 'Month-over-Month Analysis',
+    quarter: 'Quarter',
+    totalOrders: 'Total Orders',
+    totalRevenue: 'Total Revenue',
+    avgOrderValue: 'Avg Order Value',
+    fulfillmentRate: 'Fulfillment Rate',
+    month: 'Month',
+    orders: 'Orders',
+    revenue: 'Revenue',
+    change: 'Change',
+    growthRate: 'Growth Rate',
+    totalRevenueYtd: 'Total Revenue (YTD)',
+    avgMonthlyRevenue: 'Avg Monthly Revenue',
+    totalOrdersYtd: 'Total Orders (YTD)',
+    bestQuarter: 'Best Performing Quarter',
+    quarterLabel: 'Q{quarter} {year}',
+    monthLabel: '{month} {year}',
+    notAvailable: 'N/A'
   },
 
   // Profile Menu

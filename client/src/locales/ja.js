@@ -6,6 +6,8 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
+    reports: 'レポート',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -55,7 +57,10 @@ export default {
       daysDelayed: '遅延日数',
       priority: '優先度',
       unitsShort: '単位不足',
-      days: '日'
+      days: '日',
+      actions: '操作',
+      createPO: '発注書を作成',
+      viewPO: '発注書を表示'
     },
     topProducts: {
       title: '収益別トップ製品',
@@ -70,6 +75,43 @@ export default {
       inStock: '在庫あり',
       lowStock: '在庫僅少'
     }
+  },
+
+  // 発注書
+  purchaseOrder: {
+    createTitle: '発注書を作成',
+    viewTitle: '発注書の詳細',
+    item: '品目',
+    sku: 'SKU',
+    orderId: '注文ID',
+    shortage: '不足',
+    units: '{count}単位',
+    supplierName: 'サプライヤー名',
+    supplierPlaceholder: 'サプライヤー名を入力',
+    quantity: '数量',
+    unitCost: '単価（{currency}）',
+    unitCostHint: '{currency}で入力してください。USDで保存されます。',
+    expectedDelivery: '納品予定日',
+    notes: '備考',
+    notesPlaceholder: 'この発注書に関する備考（任意）',
+    total: '合計',
+    submit: '発注書を作成',
+    saving: '作成中...',
+    cancel: 'キャンセル',
+    close: '閉じる',
+    loading: '発注書を読み込み中...',
+    loadError: '発注書の読み込みに失敗しました',
+    createError: '発注書の作成に失敗しました',
+    poNumber: '発注番号',
+    status: 'ステータス',
+    createdDate: '作成日',
+    noNotes: 'なし',
+    statusPending: '保留中',
+    invalidQuantity: '数量は0より大きくしてください',
+    invalidUnitCost: '単価は0以上にしてください',
+    supplierRequired: 'サプライヤー名は必須です',
+    dateRequired: '納品予定日は必須です',
+    datePast: '納品予定日に過去の日付は指定できません'
   },
 
   // Inventory
@@ -112,6 +154,19 @@ export default {
     onTimeDelivery: '定時配達',
     itemsCount: '{count}件',
     quantity: '数量',
+    submittedOrders: {
+      title: '送信済み注文',
+      empty: '送信済みの補充発注はまだありません',
+      orderNumber: '注文番号',
+      items: '品目',
+      total: '合計',
+      submittedDate: '送信日',
+      leadTime: 'リードタイム(日)',
+      expectedDelivery: '予定配達日',
+      status: 'ステータス',
+      submitted: '送信済み',
+      loadFailed: '送信済み注文の読み込みに失敗しました'
+    },
     table: {
       orderNumber: '注文番号',
       orderId: '注文ID',
@@ -188,6 +243,35 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: '補充発注',
+    description: '需要予測に基づき、予算内で補充発注を作成します',
+    budget: '予算',
+    budgetMax: '上限: {amount}',
+    budgetUsed: '使用予算',
+    budgetRemaining: '残り予算',
+    orderLeadTime: '発注リードタイム',
+    days: '{count}日',
+    noLeadTime: '-',
+    placeOrder: '発注する',
+    submitting: '送信中...',
+    noItems: '利用可能な需要予測がありません',
+    table: {
+      include: '含める',
+      item: '品目',
+      trend: 'トレンド',
+      unitCost: '単価',
+      quantity: '推奨数量',
+      lineTotal: '小計',
+      leadTime: 'リードタイム(日)'
+    },
+    success: '補充発注 {orderNumber} を送信しました。',
+    viewOrders: '注文を表示',
+    failed: '補充発注の送信に失敗しました',
+    loadFailed: '補充データの読み込みに失敗しました'
+  },
+
   // Filters
   filters: {
     timePeriod: '期間',
@@ -195,7 +279,8 @@ export default {
     category: 'カテゴリ',
     orderStatus: '注文ステータス',
     all: 'すべて',
-    allMonths: 'すべての月'
+    allMonths: 'すべての月',
+    resetAll: 'すべてのフィルターをリセット'
   },
 
   // Statuses
@@ -272,6 +357,35 @@ export default {
     october: '10月',
     november: '11月',
     december: '12月'
+  },
+
+  // Reports
+  reports: {
+    title: 'パフォーマンスレポート',
+    subtitle: '四半期ごとの業績指標と月次トレンドを表示します',
+    loading: 'レポートを読み込み中...',
+    loadError: 'レポートの読み込みに失敗しました: {message}',
+    empty: '表示できるレポートデータがありません',
+    quarterlyPerformance: '四半期実績',
+    monthlyRevenueTrend: '月次売上トレンド',
+    monthOverMonth: '前月比分析',
+    quarter: '四半期',
+    totalOrders: '注文総数',
+    totalRevenue: '売上合計',
+    avgOrderValue: '平均注文額',
+    fulfillmentRate: '出荷完了率',
+    month: '月',
+    orders: '注文数',
+    revenue: '売上',
+    change: '増減',
+    growthRate: '成長率',
+    totalRevenueYtd: '売上合計(年初来)',
+    avgMonthlyRevenue: '月平均売上',
+    totalOrdersYtd: '注文総数(年初来)',
+    bestQuarter: '最高業績の四半期',
+    quarterLabel: '{year}年第{quarter}四半期',
+    monthLabel: '{year}年{month}',
+    notAvailable: '該当なし'
   },
 
   // Profile Menu
@@ -359,7 +473,14 @@ export default {
     '48V DC Power Supply Unit': '48V DC電源ユニット',
     'USB-C PD 100W Power Supply': 'USB-C PD 100W電源',
     'Battery Backup Power Supply': 'バッテリバックアップ電源',
-    'Adjustable Bench Power Supply': '可変ベンチ電源'
+    'Adjustable Bench Power Supply': '可変ベンチ電源',
+    'Industrial Widget Type A': '産業用ウィジェットA型',
+    'Steel Bearing Assembly': 'スチールベアリング組立',
+    'High-Temperature Gasket': '耐熱ガスケット',
+    'Electric Motor 5HP': '電動モータ5HP',
+    'Oil Filter Cartridge': 'オイルフィルターカートリッジ',
+    'Pressure Relief Valve': '圧力逃し弁',
+    'Logic Controller Board': 'ロジックコントローラボード'
   },
 
   // Customer Names

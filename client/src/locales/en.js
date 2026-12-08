@@ -57,7 +57,10 @@ export default {
       daysDelayed: 'Days Delayed',
       priority: 'Priority',
       unitsShort: 'units short',
-      days: 'days'
+      days: 'days',
+      actions: 'Actions',
+      createPO: 'Create PO',
+      viewPO: 'View PO'
     },
     topProducts: {
       title: 'Top Products by Revenue',
@@ -72,6 +75,43 @@ export default {
       inStock: 'In Stock',
       lowStock: 'Low Stock'
     }
+  },
+
+  // Purchase orders
+  purchaseOrder: {
+    createTitle: 'Create Purchase Order',
+    viewTitle: 'Purchase Order Details',
+    item: 'Item',
+    sku: 'SKU',
+    orderId: 'Order ID',
+    shortage: 'Shortage',
+    units: '{count} units',
+    supplierName: 'Supplier Name',
+    supplierPlaceholder: 'Enter supplier name',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost ({currency})',
+    unitCostHint: 'Enter the cost in {currency}. It is stored in USD.',
+    expectedDelivery: 'Expected Delivery Date',
+    notes: 'Notes',
+    notesPlaceholder: 'Optional notes for this purchase order',
+    total: 'Total',
+    submit: 'Create Purchase Order',
+    saving: 'Creating...',
+    cancel: 'Cancel',
+    close: 'Close',
+    loading: 'Loading purchase order...',
+    loadError: 'Failed to load purchase order',
+    createError: 'Failed to create purchase order',
+    poNumber: 'PO Number',
+    status: 'Status',
+    createdDate: 'Created',
+    noNotes: 'None',
+    statusPending: 'Pending',
+    invalidQuantity: 'Quantity must be greater than 0',
+    invalidUnitCost: 'Unit cost must be 0 or more',
+    supplierRequired: 'Supplier name is required',
+    dateRequired: 'Expected delivery date is required',
+    datePast: 'Expected delivery date cannot be in the past'
   },
 
   // Inventory

@@ -26,3 +26,14 @@ export function convertAmount(amount, currency = 'USD') {
   }
   return amount
 }
+
+// Inverse of convertAmount: user-entered amounts in the display currency back to the
+// USD base currency the API stores. Kept at 4 decimals because 1 JPY is ~0.0067 USD,
+// and 2 decimals would visibly distort small yen values on the round trip.
+export function toBaseCurrency(amount, currency = 'USD') {
+  if (currency === 'JPY') {
+    return Math.round((amount / USD_TO_JPY) * 10000) / 10000
+  }
+  return amount
+}
+

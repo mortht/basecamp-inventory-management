@@ -57,7 +57,10 @@ export default {
       daysDelayed: '遅延日数',
       priority: '優先度',
       unitsShort: '単位不足',
-      days: '日'
+      days: '日',
+      actions: '操作',
+      createPO: '発注書を作成',
+      viewPO: '発注書を表示'
     },
     topProducts: {
       title: '収益別トップ製品',
@@ -72,6 +75,43 @@ export default {
       inStock: '在庫あり',
       lowStock: '在庫僅少'
     }
+  },
+
+  // 発注書
+  purchaseOrder: {
+    createTitle: '発注書を作成',
+    viewTitle: '発注書の詳細',
+    item: '品目',
+    sku: 'SKU',
+    orderId: '注文ID',
+    shortage: '不足',
+    units: '{count}単位',
+    supplierName: 'サプライヤー名',
+    supplierPlaceholder: 'サプライヤー名を入力',
+    quantity: '数量',
+    unitCost: '単価（{currency}）',
+    unitCostHint: '{currency}で入力してください。USDで保存されます。',
+    expectedDelivery: '納品予定日',
+    notes: '備考',
+    notesPlaceholder: 'この発注書に関する備考（任意）',
+    total: '合計',
+    submit: '発注書を作成',
+    saving: '作成中...',
+    cancel: 'キャンセル',
+    close: '閉じる',
+    loading: '発注書を読み込み中...',
+    loadError: '発注書の読み込みに失敗しました',
+    createError: '発注書の作成に失敗しました',
+    poNumber: '発注番号',
+    status: 'ステータス',
+    createdDate: '作成日',
+    noNotes: 'なし',
+    statusPending: '保留中',
+    invalidQuantity: '数量は0より大きくしてください',
+    invalidUnitCost: '単価は0以上にしてください',
+    supplierRequired: 'サプライヤー名は必須です',
+    dateRequired: '納品予定日は必須です',
+    datePast: '納品予定日に過去の日付は指定できません'
   },
 
   // Inventory

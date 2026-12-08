@@ -1,7 +1,15 @@
+import json
+import os
+import tempfile
+import threading
+import uuid
+from datetime import datetime, timedelta
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import mock_data
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
@@ -89,6 +97,8 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    unit_cost: float
+    lead_time_days: int
 
 class BacklogItem(BaseModel):
     id: str
@@ -119,6 +129,33 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockingOrderItem(BaseModel):
+    sku: str
+    name: str
+    quantity: int
+    unit_cost: float
+    lead_time_days: int
+    line_total: float
+
+class RestockingOrderItemRequest(BaseModel):
+    sku: str
+    quantity: int
+
+class CreateRestockingOrderRequest(BaseModel):
+    budget: float = Field(ge=0)
+    items: List[RestockingOrderItemRequest]
+
+class RestockingOrder(BaseModel):
+    id: str
+    order_number: str
+    items: List[RestockingOrderItem]
+    total_value: float
+    budget: float
+    status: str = "Submitted"
+    submitted_date: str
+    lead_time_days: int
+    expected_delivery: str
 
 # API endpoints
 @app.get("/")
@@ -165,6 +202,114 @@ def get_order(order_id: str):
 def get_demand_forecasts():
     """Get demand forecasts"""
     return demand_forecasts
+
+@app.get("/api/restocking-orders", response_model=List[RestockingOrder])
+def get_restocking_orders():
+    """Get submitted restocking orders, newest first"""
+    # ISO-8601 timestamps sort chronologically as strings
+    return sorted(mock_data.restocking_orders, key=lambda o: o['submitted_date'], reverse=True)
+
+# Sync endpoints run in FastAPI's thread pool, so two POSTs can overlap. This
+# lock serialises numbering + save + append; without it both requests could
+# take the same RST number, and each would write a snapshot missing the other.
+_restocking_orders_lock = threading.Lock()
+
+def _next_restocking_order_number(year: int) -> str:
+    """Return the next RST-YYYY-NNNN number, numbering restarting each year"""
+    prefix = f"RST-{year}-"
+    # Use max+1 rather than a count so numbers stay unique even if an order is
+    # removed from the JSON file by hand.
+    existing = [
+        int(o['order_number'][len(prefix):])
+        for o in mock_data.restocking_orders
+        if o['order_number'].startswith(prefix)
+    ]
+    return f"{prefix}{max(existing, default=0) + 1:04d}"
+
+def _save_restocking_orders(orders_list: list) -> None:
+    """Write the full order list to disk atomically.
+
+    Writes to a temp file in the same directory and swaps it in with os.replace,
+    which is atomic on POSIX and Windows. A crash mid-write leaves the previous
+    file intact instead of a truncated, unparseable JSON file that would stop
+    the server from starting.
+    """
+    target = mock_data.RESTOCKING_ORDERS_FILE
+    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(target), suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(orders_list, f, indent=2)
+            f.write('\n')
+        os.replace(tmp_path, target)
+    except BaseException:
+        os.unlink(tmp_path)
+        raise
+
+@app.post("/api/restocking-orders", response_model=RestockingOrder, status_code=201)
+def create_restocking_order(request: CreateRestockingOrderRequest):
+    """Submit a restocking order built from demand forecast items"""
+    if not request.items:
+        raise HTTPException(status_code=400, detail="Order must contain at least one item")
+
+    forecasts_by_sku = {f['item_sku']: f for f in demand_forecasts}
+    seen_skus = set()
+    items = []
+    for req_item in request.items:
+        if req_item.quantity <= 0:
+            raise HTTPException(status_code=400, detail=f"Quantity for {req_item.sku} must be greater than 0")
+        forecast = forecasts_by_sku.get(req_item.sku)
+        if forecast is None:
+            raise HTTPException(status_code=400, detail=f"Unknown SKU: {req_item.sku}")
+        # Duplicate lines would make the budget check and line totals ambiguous
+        if req_item.sku in seen_skus:
+            raise HTTPException(status_code=400, detail=f"Duplicate SKU: {req_item.sku}")
+        seen_skus.add(req_item.sku)
+
+        # Price and lead time come from the server's forecast data, never from
+        # the client, so a tampered request can't undercut the budget check or
+        # shorten the delivery estimate.
+        unit_cost = forecast['unit_cost']
+        items.append({
+            'sku': req_item.sku,
+            'name': forecast['item_name'],
+            'quantity': req_item.quantity,
+            'unit_cost': unit_cost,
+            'lead_time_days': forecast['lead_time_days'],
+            'line_total': round(req_item.quantity * unit_cost, 2),
+        })
+
+    # Compare in cents so float noise (e.g. 0.1 + 0.2) can't reject an order
+    # the client computed as exactly on budget.
+    total_value = round(sum(i['line_total'] for i in items), 2)
+    if round(total_value * 100) > round(request.budget * 100):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Order total {total_value:.2f} exceeds budget {request.budget:.2f}",
+        )
+
+    # The order ships as one delivery, so it arrives when its slowest item does.
+    lead_time_days = max(i['lead_time_days'] for i in items)
+
+    with _restocking_orders_lock:
+        submitted = datetime.now().replace(microsecond=0)
+        order = {
+            'id': uuid.uuid4().hex,
+            'order_number': _next_restocking_order_number(submitted.year),
+            'items': items,
+            'total_value': total_value,
+            'budget': request.budget,
+            'status': 'Submitted',
+            'submitted_date': submitted.isoformat(),
+            'lead_time_days': lead_time_days,
+            'expected_delivery': (submitted + timedelta(days=lead_time_days)).isoformat(),
+        }
+
+        # Save a copy first, so a failed write leaves memory and disk in agreement.
+        # The list is mutated in place (never rebound) because tests and other
+        # modules hold references to the same list object.
+        _save_restocking_orders(mock_data.restocking_orders + [order])
+        mock_data.restocking_orders.append(order)
+    return order
 
 @app.get("/api/backlog", response_model=List[BacklogItem])
 def get_backlog():

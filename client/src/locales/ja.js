@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -112,6 +113,19 @@ export default {
     onTimeDelivery: '定時配達',
     itemsCount: '{count}件',
     quantity: '数量',
+    submittedOrders: {
+      title: '送信済み注文',
+      empty: '送信済みの補充発注はまだありません',
+      orderNumber: '注文番号',
+      items: '品目',
+      total: '合計',
+      submittedDate: '送信日',
+      leadTime: 'リードタイム(日)',
+      expectedDelivery: '予定配達日',
+      status: 'ステータス',
+      submitted: '送信済み',
+      loadFailed: '送信済み注文の読み込みに失敗しました'
+    },
     table: {
       orderNumber: '注文番号',
       orderId: '注文ID',
@@ -186,6 +200,35 @@ export default {
       trend: 'トレンド',
       period: '期間'
     }
+  },
+
+  // Restocking
+  restocking: {
+    title: '補充発注',
+    description: '需要予測に基づき、予算内で補充発注を作成します',
+    budget: '予算',
+    budgetMax: '上限: {amount}',
+    budgetUsed: '使用予算',
+    budgetRemaining: '残り予算',
+    orderLeadTime: '発注リードタイム',
+    days: '{count}日',
+    noLeadTime: '-',
+    placeOrder: '発注する',
+    submitting: '送信中...',
+    noItems: '利用可能な需要予測がありません',
+    table: {
+      include: '含める',
+      item: '品目',
+      trend: 'トレンド',
+      unitCost: '単価',
+      quantity: '推奨数量',
+      lineTotal: '小計',
+      leadTime: 'リードタイム(日)'
+    },
+    success: '補充発注 {orderNumber} を送信しました。',
+    viewOrders: '注文を表示',
+    failed: '補充発注の送信に失敗しました',
+    loadFailed: '補充データの読み込みに失敗しました'
   },
 
   // Filters

@@ -9,6 +9,7 @@ import Spending from './views/Spending.vue'
 import Reports from './views/Reports.vue'
 import Restocking from './views/Restocking.vue'
 
+// Routes with meta.filters === false don't use the global filters, so App hides the FilterBar there
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -16,9 +17,9 @@ const router = createRouter({
     { path: '/inventory', component: Inventory },
     { path: '/orders', component: Orders },
     { path: '/demand', component: Demand },
-    { path: '/restocking', component: Restocking },
+    { path: '/restocking', component: Restocking, meta: { filters: false } },
     { path: '/spending', component: Spending },
-    { path: '/reports', component: Reports }
+    { path: '/reports', component: Reports, meta: { filters: false } }
   ]
 })
 

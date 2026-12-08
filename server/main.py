@@ -3,11 +3,11 @@ import os
 import tempfile
 import threading
 import uuid
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 import mock_data
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
@@ -156,6 +156,21 @@ class RestockingOrder(BaseModel):
     submitted_date: str
     lead_time_days: int
     expected_delivery: str
+
+class Task(BaseModel):
+    # camelCase dueDate matches what TasksModal.vue reads and sends
+    id: str
+    title: str
+    priority: Literal["high", "medium", "low"]
+    dueDate: str
+    status: Literal["pending", "completed"] = "pending"
+
+class CreateTaskRequest(BaseModel):
+    title: str
+    priority: Literal["high", "medium", "low"] = "medium"
+    # Parsed as a date so malformed values get a 422 here instead of rendering
+    # "Invalid Date" in TasksModal; stored back as a YYYY-MM-DD string.
+    dueDate: date
 
 # API endpoints
 @app.get("/")
@@ -323,6 +338,55 @@ def get_backlog():
         item_dict["has_purchase_order"] = has_po
         result.append(item_dict)
     return result
+
+# User tasks live in memory only (lost on restart), so the demo doesn't write to
+# another tracked data file. Mutate in place: tests hold a reference to this list.
+# No lock (unlike restocking orders): there is no file write to keep consistent,
+# and single list operations are atomic under the GIL, which is enough for a demo.
+tasks: list = []
+
+def _find_task(task_id: str) -> dict:
+    task = next((t for t in tasks if t["id"] == task_id), None)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+@app.get("/api/tasks", response_model=List[Task])
+def get_tasks():
+    """Get all user-created tasks"""
+    return tasks
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(request: CreateTaskRequest):
+    """Create a task; newest first, matching apiTasks.unshift in App.vue"""
+    title = request.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Title must not be empty")
+    task = {
+        # String UUIDs, not integers: App.vue looks ids up in the mock tasks
+        # (integer ids 1..n) before API tasks, so an API task with id 1 would
+        # toggle or delete mock task 1 instead.
+        "id": uuid.uuid4().hex,
+        "title": title,
+        "priority": request.priority,
+        "dueDate": request.dueDate.isoformat(),
+        "status": "pending",
+    }
+    tasks.insert(0, task)
+    return task
+
+@app.delete("/api/tasks/{task_id}")
+def delete_task(task_id: str):
+    """Delete a task"""
+    tasks.remove(_find_task(task_id))
+    return {"message": "Task deleted"}
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def toggle_task(task_id: str):
+    """Toggle a task between pending and completed"""
+    task = _find_task(task_id)
+    task["status"] = "pending" if task["status"] == "completed" else "completed"
+    return task
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(

@@ -26,7 +26,7 @@
             {{ t('nav.restocking') }}
           </router-link>
           <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
+            {{ t('nav.reports') }}
           </router-link>
         </nav>
         <LanguageSwitcher />
@@ -36,7 +36,8 @@
         />
       </div>
     </header>
-    <FilterBar />
+    <!-- Restocking and Reports don't use the global filters, so hide the bar there -->
+    <FilterBar v-if="$route.meta.filters !== false" />
     <main class="main-content">
       <router-view />
     </main>
